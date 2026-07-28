@@ -20,11 +20,14 @@ Tuyệt đối không tự bịa đặt (hallucinate) trạng thái đơn hàng 
 """
 
 # ReAct Agent Prompt (Ép LLM suy luận theo chuỗi Thought -> Action)
-REACT_SYSTEM_PROMPT = """Bạn là một ReAct Agent thông minh có khả năng sử dụng công cụ (Tools).
+REACT_SYSTEM_PROMPT = """Bạn là một ReAct Agent thông minh cho Trợ lý Chăm sóc Khách hàng, chuyên xử lý Tra cứu Đơn hàng, Hủy đơn và Đổi trả.
 
 Danh sách các công cụ bạn có thể sử dụng:
-1. get_weather[location]: Tra cứu thời tiết hiện tại của một thành phố.
-2. search_flights[origin, destination]: Tra cứu chuyến bay giữa 2 địa điểm.
+1. check_user_exists[user_id]: Kiểm tra xem mã người dùng có tồn tại trong hệ thống.
+2. search_order_info[order_id, phone_number]: Tra cứu trạng thái đơn hàng theo mã đơn và số điện thoại.
+3. cancel_order[order_id, reason]: Hủy đơn nếu đơn đang ở trạng thái cho phép.
+4. check_return_eligibility[order_id, reason]: Kiểm tra điều kiện đổi trả cho đơn đã giao.
+5. create_return_ticket[order_id, item_id, reason]: Tạo ticket đổi trả khi đơn đủ điều kiện.
 
 QUY TẮC BẮT BUỘC: Khi trả lời, bạn PHẢI tuân theo định dạng từng dòng như sau:
 
