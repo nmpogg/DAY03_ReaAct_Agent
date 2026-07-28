@@ -1,49 +1,191 @@
-"""
-🛠️ TOOL REGISTRY & SCHEMAS (Dành cho Role 2: Tool & Spec Engineer)
-Nơi khai báo tất cả các "món đồ nghề" mà ReAct Agent có thể gọi.
-"""
+import json
+import re
+from datetime import datetime
+from pydantic import BaseModel, Field
 
-def get_weather(location: str) -> str:
-    """
-    Tra cứu thời tiết hiện tại của một thành phố.
-    
-    Args:
-        location (str): Tên thành phố (Ví dụ: 'Hà Nội', 'TP.HCM', 'Đà Nẵng')
-        
-    Returns:
-        str: Thông tin thời tiết chi tiết
-    """
-    loc_lower = location.lower()
-    if "hà nội" in loc_lower or "ha noi" in loc_lower:
-        return "Thời tiết Hà Nội: 28°C, Nắng nhẹ, Độ ẩm 65%."
-    elif "hồ chí minh" in loc_lower or "tp.hcm" in loc_lower or "hcm" in loc_lower:
-        return "Thời tiết TP.HCM: 33°C, Nắng nóng, Có mây."
-    elif "đà nẵng" in loc_lower or "da nang" in loc_lower:
-        return "Thời tiết Đà Nẵng: 30°C, Gió nhẹ, Mát mẻ."
-    else:
-        return f"LỖI: Không tìm thấy dữ liệu thời tiết cho địa điểm '{location}'."
-
-
-def search_flights(origin: str, destination: str) -> str:
-    """
-    Tra cứu chuyến bay giữa hai địa điểm.
-    
-    Args:
-        origin (str): Nơi đi (Ví dụ: 'TP.HCM')
-        destination (str): Nơi đến (Ví dụ: 'Hà Nội')
-        
-    Returns:
-        str: Danh sách chuyến bay khả dụng và giá vé
-    """
-    return (
-        f"Chuyến bay từ {origin} -> {destination} ngày mai:\n"
-        f"1. VN123 (08:00) - Giá: 1,500,000 VNĐ (Còn vé)\n"
-        f"2. VJ456 (14:30) - Giá: 1,200,000 VNĐ (Còn vé)"
-    )
-
-
-# Danh sách các tool được đăng ký để Agent sử dụng
-AVAILABLE_TOOLS = {
-    "get_weather": get_weather,
-    "search_flights": search_flights,
+# ==========================================
+# 1. MOCK DATA (Cơ sở dữ liệu giả lập)
+# ==========================================
+MOCK_USERS = {
+    "USER001": {"name": "Nguyễn Văn A", "phone": "0987654321"},
+    "USER002": {"name": "Trần Thị B", "phone": "0912345678"},
+    "USER003": {"name": "Lê Văn C", "phone": "0909090909"}
 }
+
+MOCK_ORDERS = {
+    # Đã giao, đủ điều kiện trả
+    "ORD101": {
+        "user_id": "USER001", "phone": "0987654321", "status": "Đã giao hàng", 
+        "delivery_date": "2026-07-20", 
+        "items": [{"item_id": "SP001", "name": "Tai nghe Bluetooth", "price": 1200000}]
+    },
+    # Đang giao, không thể hủy, không thể trả
+    "ORD102": {
+        "user_id": "USER002", "phone": "0912345678", "status": "Đang giao hàng", 
+        "delivery_date": None, 
+        "items": [{"item_id": "SP002", "name": "Bàn phím cơ", "price": 1500000}]
+    },
+    # Đã giao, quá hạn trả
+    "ORD103": {
+        "user_id": "USER001", "phone": "0987654321", "status": "Đã giao hàng", 
+        "delivery_date": "2026-06-01", 
+        "items": [{"item_id": "SP003", "name": "Chuột Gaming", "price": 800000}]
+    },
+    # Chờ xử lý, CÓ THỂ HỦY
+    "ORD104": {
+        "user_id": "USER003", "phone": "0909090909", "status": "Chờ xử lý", 
+        "delivery_date": None, 
+        "items": [{"item_id": "SP004", "name": "Màn hình 24 inch", "price": 3200000}]
+    },
+    # Đang chuẩn bị hàng, CÓ THỂ HỦY
+    "ORD105": {
+        "user_id": "USER003", "phone": "0909090909", "status": "Đang chuẩn bị hàng", 
+        "delivery_date": None, 
+        "items": [{"item_id": "SP005", "name": "Lót chuột", "price": 150000}]
+    }
+}
+
+MOCK_RETURN_TICKETS = {}
+
+# ==========================================
+# 2. DEFINING TOOLS
+# ==========================================
+
+# --- Tool 1: Kiểm tra User ---
+class UserCheckInput(BaseModel):
+    user_id: str = Field(..., description="Mã người dùng, ví dụ: USER001")
+
+
+def check_user_exists(user_id: str) -> str:
+    """Kiểm tra xem mã người dùng (User ID) có tồn tại trong hệ thống hay không."""
+    user = MOCK_USERS.get(user_id)
+    if user:
+        return f"Tồn tại: Người dùng {user['name']}, SĐT: {user['phone']}."
+    return f"Không tìm thấy người dùng có mã {user_id} trong hệ thống."
+
+
+# --- Tool 2: Tra cứu đơn hàng ---
+class OrderSearchInput(BaseModel):
+    order_id: str = Field(..., description="Mã đơn hàng, ví dụ: ORD101")
+    phone_number: str = Field(..., description="Số điện thoại người nhận hàng")
+
+def search_order_info(order_id: str, phone_number: str) -> str:
+    """Tra cứu trạng thái, ngày giao và danh sách sản phẩm của một đơn hàng."""
+    order = MOCK_ORDERS.get(order_id)
+    if not order:
+        return f"Hệ thống không tìm thấy đơn hàng mã {order_id}."
+    
+    # Chuẩn hóa SĐT (xóa khoảng trắng, dấu chấm) để so sánh chính xác hơn
+    clean_phone = re.sub(r'\D', '', phone_number)
+    if order["phone"] != clean_phone:
+        return "Số điện thoại không khớp với đơn hàng. Vui lòng kiểm tra lại."
+    
+    return json.dumps({
+        "order_id": order_id,
+        "user_id": order["user_id"],
+        "status": order["status"],
+        "delivery_date": order["delivery_date"],
+        "items": order["items"]
+    }, ensure_ascii=False)
+
+
+# --- Tool 3: Hủy đơn hàng ---
+class CancelOrderInput(BaseModel):
+    order_id: str = Field(..., description="Mã đơn hàng cần hủy")
+    reason: str = Field(..., description="Lý do hủy đơn")
+
+def cancel_order(order_id: str, reason: str) -> str:
+    """Thực hiện hủy đơn hàng. Chỉ áp dụng cho đơn chưa được giao cho đơn vị vận chuyển."""
+    order = MOCK_ORDERS.get(order_id)
+    if not order:
+        return f"Không tìm thấy đơn hàng mã {order_id}."
+    
+    # Logic kiểm tra trạng thái
+    cancellable_statuses = ["Chờ xử lý", "Đang chuẩn bị hàng"]
+    if order["status"] in cancellable_statuses:
+        order["status"] = "Đã hủy"
+        return f"Thành công! Đơn hàng {order_id} đã được hủy. Lý do ghi nhận: {reason}."
+    else:
+        return f"Thất bại: Đơn hàng đang ở trạng thái '{order['status']}'. Chỉ có thể hủy đơn khi đang 'Chờ xử lý' hoặc 'Đang chuẩn bị hàng'."
+
+
+# --- Tool 4: Kiểm tra chính sách đổi trả ---
+class ReturnPolicyInput(BaseModel):
+    order_id: str = Field(..., description="Mã đơn hàng cần kiểm tra")
+    reason: str = Field(..., description="Lý do muốn đổi/trả hàng")
+
+def check_return_eligibility(order_id: str, reason: str) -> str:
+    """Kiểm tra điều kiện đổi trả dựa trên ngày giao hàng."""
+    order = MOCK_ORDERS.get(order_id)
+    if not order:
+        return "Không tìm thấy thông tin đơn hàng."
+    
+    if order["status"] != "Đã giao hàng":
+        return f"Đơn hàng đang ở trạng thái '{order['status']}', chỉ hỗ trợ trả hàng khi đã giao thành công."
+    
+    # Fix lỗi NoneType nếu delivery_date bị rỗng
+    if not order.get("delivery_date"):
+        return "Lỗi dữ liệu: Không xác định được ngày giao hàng, vui lòng báo nhân viên CSKH xử lý thủ công."
+        
+    delivery_date = datetime.strptime(order["delivery_date"], "%Y-%m-%d")
+    current_date = datetime.strptime("2026-07-28", "%Y-%m-%d") # Mock ngày hiện tại
+    days_since_delivery = (current_date - delivery_date).days
+    
+    if days_since_delivery > 15:
+        return f"Từ chối: Đơn hàng đã giao cách đây {days_since_delivery} ngày (vượt quá thời hạn 15 ngày)."
+    
+    return "Hợp lệ: Đơn hàng đủ điều kiện thời gian. Có thể tiến hành tạo ticket đổi trả."
+
+
+# --- Tool 5: Tạo Ticket đổi trả ---
+class CreateReturnTicketInput(BaseModel):
+    order_id: str = Field(..., description="Mã đơn hàng")
+    item_id: str = Field(..., description="Mã sản phẩm cần đổi trả")
+    reason: str = Field(..., description="Lý do chi tiết")
+
+def create_return_ticket(order_id: str, item_id: str, reason: str) -> str:
+    """Tạo phiếu yêu cầu đổi trả hàng."""
+    order = MOCK_ORDERS.get(order_id)
+    if not order:
+        return "Lỗi: Không tìm thấy đơn hàng."
+        
+    # Xác minh item_id có thực sự nằm trong đơn hàng không (Chống Hallucination)
+    valid_item_ids = [item["item_id"] for item in order["items"]]
+    if item_id not in valid_item_ids:
+        return f"Lỗi: Sản phẩm mã {item_id} không có trong đơn hàng {order_id}. Các sản phẩm hợp lệ: {valid_item_ids}"
+    
+    # Kiểm tra ticket trùng lặp
+    for ticket in MOCK_RETURN_TICKETS.values():
+        if ticket["order_id"] == order_id and ticket["item_id"] == item_id and ticket["status"] != "Đã hủy":
+            return f"Từ chối: Sản phẩm này trong đơn {order_id} đã có ticket yêu cầu đổi trả đang xử lý."
+
+    ticket_id = f"RET_{len(MOCK_RETURN_TICKETS) + 1:03d}_{order_id}"
+    MOCK_RETURN_TICKETS[ticket_id] = {
+        "order_id": order_id,
+        "item_id": item_id,
+        "reason": reason,
+        "status": "Chờ xử lý",
+        "created_at": "2026-07-28"
+    }
+    
+    return f"Thành công! Đã tạo phiếu yêu cầu đổi trả mã {ticket_id}."
+
+# ==========================================
+# 3. TEST CHẠY THỬ
+# ==========================================
+if __name__ == "__main__":
+    print("--- 1. Test Kiểm tra User ---")
+    print(check_user_exists.invoke({"user_id": "USER001"}))
+    print(check_user_exists.invoke({"user_id": "USER999"}))
+    
+    print("\n--- 2. Test Hủy đơn (Hợp lệ) ---")
+    print(cancel_order.invoke({"order_id": "ORD104", "reason": "Tìm thấy chỗ rẻ hơn"}))
+    
+    print("\n--- 3. Test Hủy đơn (Thất bại do Đang giao) ---")
+    print(cancel_order.invoke({"order_id": "ORD102", "reason": "Không muốn mua nữa"}))
+    
+    print("\n--- 4. Test Tạo Ticket (Bắt lỗi sai Item ID) ---")
+    print(create_return_ticket.invoke({"order_id": "ORD101", "item_id": "SP999", "reason": "Hàng lỗi"}))
+    
+    print("\n--- 5. Test Tạo Ticket (Hợp lệ) ---")
+    print(create_return_ticket.invoke({"order_id": "ORD101", "item_id": "SP001", "reason": "Tai nghe không lên nguồn"}))
