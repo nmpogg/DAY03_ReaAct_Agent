@@ -170,6 +170,14 @@ def create_return_ticket(order_id: str, item_id: str, reason: str) -> str:
     
     return f"Thành công! Đã tạo phiếu yêu cầu đổi trả mã {ticket_id}."
 
+AVAILABLE_TOOLS = {
+    "check_user_exists": check_user_exists,
+    "search_order_info": search_order_info,
+    "cancel_order": cancel_order,
+    "check_return_eligibility": check_return_eligibility,
+    "create_return_ticket": create_return_ticket
+}   
+
 # ==========================================
 # 3. TEST CHẠY THỬ
 # ==========================================
