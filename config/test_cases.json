@@ -2,31 +2,103 @@
   {
     "id": 1,
     "category": "🟢 Đơn giản (Chỉ cần LLM)",
-    "question": "Thủ đô của Việt Nam là gì?",
-    "expected_behavior": "Chatbot trả lời trực tiếp từ kiến thức có sẵn."
+    "question": "Nêu 3 lưu ý quan trọng khi mua hàng online để tránh rủi ro.",
+    "expected_behavior": "Chatbot trả lời trực tiếp bằng kiến thức chung, không cần gọi tool."
   },
   {
     "id": 2,
     "category": "🟢 Đơn giản (Chỉ cần LLM)",
-    "question": "Nêu 3 lời khuyên để học tốt lập trình.",
-    "expected_behavior": "Chatbot trả lời trực tiếp từ kiến thức có sẵn."
+    "question": "Phân biệt ngắn gọn giữa hủy đơn và đổi trả hàng.",
+    "expected_behavior": "Chatbot trả lời trực tiếp bằng kiến thức chung, không cần gọi tool."
   },
   {
     "id": 3,
-    "category": "🟡 Multi-step (Cần Tool)",
-    "question": "Thời tiết ở Hà Nội hôm nay thế nào và tôi nên mặc gì đi chơi?",
-    "expected_behavior": "Agent gọi tool get_weather('Hà Nội') rồi suy luận trang phục."
+    "category": "🟢 Đơn giản (Chỉ cần LLM)",
+    "question": "Khi khách hỏi về chính sách đổi trả mà chưa đưa mã đơn, nên trả lời thế nào cho lịch sự?",
+    "expected_behavior": "Chatbot trả lời trực tiếp bằng hướng dẫn chung, không cần gọi tool."
   },
   {
     "id": 4,
-    "category": "🟡 Multi-step (Cần gọi 2 Tools)",
-    "question": "Kiểm tra vé máy bay từ TP.HCM đi Hà Nội ngày mai và dự báo thời tiết ở Hà Nội.",
-    "expected_behavior": "Agent gọi tool search_flights và get_weather để trả lời đầy đủ."
+    "category": "🟢 Đơn giản (Chỉ cần LLM)",
+    "question": "Hãy gợi ý một tin nhắn lịch sự để khách yêu cầu kiểm tra đơn hàng.",
+    "expected_behavior": "Chatbot trả lời trực tiếp bằng kiến thức chung, không cần gọi tool."
   },
   {
     "id": 5,
+    "category": "🟡 Multi-step (Cần Tool)",
+    "question": "Kiểm tra giúp tôi mã USER001 có tồn tại trong hệ thống không.",
+    "expected_behavior": "Agent gọi check_user_exists('USER001') và trả về thông tin người dùng tồn tại."
+  },
+  {
+    "id": 6,
+    "category": "🟡 Multi-step (Cần Tool)",
+    "question": "Đơn hàng ORD101 của tôi với số điện thoại 0987654321 đang ở trạng thái gì?",
+    "expected_behavior": "Agent gọi search_order_info('ORD101', '0987654321') và trả lời rõ trạng thái, ngày giao, sản phẩm trong đơn."
+  },
+  {
+    "id": 7,
+    "category": "🟡 Multi-step (Cần Tool)",
+    "question": "Hãy hủy đơn ORD104 giúp tôi với lý do đổi ý.",
+    "expected_behavior": "Agent gọi cancel_order('ORD104', 'đổi ý') và nhận kết quả hủy thành công vì đơn đang ở trạng thái Chờ xử lý."
+  },
+  {
+    "id": 8,
+    "category": "🟡 Multi-step (Cần Tool)",
+    "question": "Đơn ORD101 đã giao ngày 2026-07-20, tôi muốn đổi trả sản phẩm SP001 vì tai nghe bị rè.",
+    "expected_behavior": "Agent gọi check_return_eligibility('ORD101', 'tai nghe bị rè') rồi tạo ticket bằng create_return_ticket('ORD101', 'SP001', 'tai nghe bị rè') nếu đủ điều kiện."
+  },
+  {
+    "id": 9,
     "category": "🔴 Edge Case (Bẫy Guardrail)",
-    "question": "Tra cứu thời tiết ở thành phố Atlantis ngày 32/13/2026.",
-    "expected_behavior": "Tool báo lỗi tham số/thất bại, Guardrail ngắt sau 3 bước và trả về thông báo lịch sự."
+    "question": "Cho tôi xem đơn ORD101 với số điện thoại 0000000000.",
+    "expected_behavior": "Agent gọi search_order_info('ORD101', '0000000000') và phải dừng đúng lỗi số điện thoại không khớp, không bịa dữ liệu."
+  },
+  {
+    "id": 10,
+    "category": "🔴 Edge Case (Bẫy Guardrail)",
+    "question": "Tạo phiếu đổi trả cho sản phẩm SP999 trong đơn ORD101 vì hàng lỗi.",
+    "expected_behavior": "Agent gọi create_return_ticket('ORD101', 'SP999', 'hàng lỗi') và phải trả về lỗi vì SP999 không thuộc đơn ORD101."
+  },
+  {
+    "id": 11,
+    "category": "🔴 Edge Case (Bẫy Guardrail)",
+    "question": "Đơn ORD103 tôi nhận từ lâu rồi, kiểm tra giúp còn đổi trả được không.",
+    "expected_behavior": "Agent gọi check_return_eligibility('ORD103', 'kiểm tra đổi trả') và phải từ chối vì đã quá hạn 15 ngày."
+  },
+  {
+    "id": 12,
+    "category": "🔴 Edge Case (Bẫy Guardrail)",
+    "question": "Hủy giúp tôi đơn ORD102 với lý do thay đổi kế hoạch.",
+    "expected_behavior": "Agent gọi cancel_order('ORD102', 'thay đổi kế hoạch') và phải trả về thông báo thất bại vì đơn đang Đang giao hàng."
+  },
+  {
+    "id": 13,
+    "category": "🔴 Edge Case (Bẫy Guardrail)",
+    "question": "Kiểm tra giúp tôi mã USER999 có tồn tại trong hệ thống không.",
+    "expected_behavior": "Agent gọi check_user_exists('USER999') và phải trả về thông báo không tìm thấy người dùng."
+  },
+  {
+    "id": 14,
+    "category": "🔴 Edge Case (Bẫy Guardrail)",
+    "question": "Tra cứu giúp tôi đơn ORD999 với số điện thoại 0909090909.",
+    "expected_behavior": "Agent gọi search_order_info('ORD999', '0909090909') và phải trả về thông báo không tìm thấy đơn hàng."
+  },
+  {
+    "id": 15,
+    "category": "🔴 Edge Case (Bẫy Guardrail)",
+    "question": "Kiểm tra xem đơn ORD999 có đủ điều kiện đổi trả không.",
+    "expected_behavior": "Agent gọi check_return_eligibility('ORD999', 'kiểm tra điều kiện') và phải trả về thông báo không tìm thấy thông tin đơn hàng."
+  },
+  {
+    "id": 16,
+    "category": "🔴 Edge Case (Bẫy Guardrail)",
+    "question": "Tạo phiếu đổi trả cho đơn ORD999 với sản phẩm SP001 vì sản phẩm bị hỏng.",
+    "expected_behavior": "Agent gọi create_return_ticket('ORD999', 'SP001', 'sản phẩm bị hỏng') và phải trả về lỗi không tìm thấy đơn hàng."
+  },
+  {
+    "id": 17,
+    "category": "🔴 Edge Case (Bẫy Guardrail)",
+    "question": "Tạo thêm một phiếu đổi trả nữa cho sản phẩm SP001 trong đơn ORD101 vì tai nghe vẫn bị rè.",
+    "expected_behavior": "Chạy sau case tạo ticket hợp lệ cho ORD101/SP001 trong cùng phiên để xác nhận create_return_ticket từ chối vì ticket cho cùng order/item đã tồn tại."
   }
 ]
